@@ -1,0 +1,99 @@
+/* Ajustes del complemento sobre bely-ui.css: panel lateral estrecho de Word (320–450 px).
+   Solo variables de bely-ui.css: el modo oscuro funciona sin reglas extra. */
+
+[hidden] { display: none !important; }
+
+/* El panel de Word siempre es estrecho: cabecera en dos filas y márgenes cortos. */
+.bx-header { grid-template-columns: 1fr auto; gap: 10px 12px; padding: 12px 16px 0; min-height: 0; flex-basis: auto; }
+.bx-steps { grid-column: 1 / -1; grid-row: 2; width: 100%; padding-bottom: 12px; }
+.bx-header-actions { grid-column: 2; }
+.bx-screen { padding: 28px 16px 36px; }
+.bx-h1 { font-size: clamp(2rem, 9vw, 2.6rem); }
+.bx-h1.compact { font-size: clamp(1.75rem, 8vw, 2.2rem); }
+.bx-h1:focus { outline: none; }
+.bx-lead { font-size: 15px; }
+.bx-field { margin-top: 26px; }
+.bx-input-wrap { padding: 0 14px; }
+.bx-input-wrap textarea { font-size: 13px; padding: 12px 0; max-height: 190px; overflow-y: auto; }
+.bx-actions { margin-top: 26px; }
+.bx-actions .bx-btn { flex: 1; }
+.bx-actions.end .bx-btn { flex: 0 1 auto; }
+.bx-actions.end .bx-btn-primary { flex: 1; }
+.bx-list { margin-top: 24px; }
+
+.privacy { margin-top: 14px; display: flex; gap: 6px; align-items: baseline; }
+.notice-slot:empty { display: none; }
+.notice-slot { margin-top: 16px; }
+
+/* Lista plegable de obras citadas */
+.group > summary { list-style: none; cursor: pointer; margin: 26px 0 10px; }
+.group > summary::-webkit-details-marker { display: none; }
+.group .bx-section-title { margin: 0; }
+.group .bx-h2 { font-size: 16px; flex: 1; }
+.group .caret { color: var(--soft); transition: transform .18s ease; }
+.group[open] .caret { transform: rotate(90deg); }
+.bx-number.ok { background: var(--green-tint); color: var(--green); }
+
+/* Avisos y botones pequeños */
+.bx-check { font-size: 12.5px; overflow-wrap: anywhere; }
+.bx-btn.compact { min-height: 36px; padding: 0 12px; }
+
+.group .bx-list { margin-top: 0; }
+.group .bx-list-item { grid-template-columns: 1fr auto; align-items: center; padding: 12px 14px; }
+.row-actions { display: flex; gap: 6px; align-items: center; }
+.bx-btn.icon-only { width: 36px; padding: 0; justify-content: center; }
+.bx-btn.remove:hover, .bx-btn.remove:focus-visible { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.list-hint { margin: 0 0 10px; }
+.list-hint .ph { vertical-align: -2px; }
+.restore { width: 100%; margin-top: 10px; }
+.restore[hidden] { display: none; }
+.notice-action { grid-column: 2; justify-self: start; border: 0; background: none; color: var(--blue); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0 2px; }
+.notice-action:hover { text-decoration: underline; }
+.group .bx-list-item + .bx-list-item { margin-left: 14px; padding-left: 0; }
+.group .bx-list-item strong { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.ref-line { display: flex; gap: 5px; align-items: flex-start; margin-top: 3px; font-size: 11.5px; font-weight: 400; line-height: 1.4; color: var(--muted); }
+.ref-line .ph, .ref-line .ph-fill { flex: none; margin-top: 1px; }
+.ref-line.found .ph-fill { color: var(--green); }
+.ref-line.missing { color: var(--warn); font-weight: 500; }
+.group .bx-list-item.uncited-item { grid-template-columns: 1fr; }
+.uncited-item span { font-size: 12px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+#uncited-box[hidden] { display: none; }
+
+.export-buttons { display: grid; gap: 8px; margin-top: 22px; }
+
+.highlight-toggle { width: 100%; margin-top: 12px; }
+.manual-add { margin-top: 10px; }
+.manual-add .bx-btn { width: 100%; }
+.manual-add .bx-small { margin-top: 6px; text-align: center; }
+.tag-manual { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 500; }
+
+/* Revisión de dudas */
+.review-btn { width: 100%; margin-top: 8px; background: var(--warn-wash); border: 1px solid var(--warn-border); color: var(--warn); font-weight: 600; }
+.review-btn[hidden] { display: none; }
+.doubt-link { width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; }
+.doubt-link:hover span { text-decoration: underline; }
+
+/* SweetAlert2 con el estilo BELY */
+.swal2-container { padding: 12px; }
+.swal2-container.swal2-backdrop-show { background: rgba(0, 0, 0, .32); }
+.zw-swal { width: min(100%, 420px) !important; padding: 22px 18px 18px !important; border: 1px solid var(--line); border-radius: 22px !important; background: var(--surface) !important; color: var(--text) !important; box-shadow: 0 18px 50px rgba(0, 0, 0, .18); font-family: inherit; }
+.zw-swal-in { animation: zw-swal-in .22s cubic-bezier(.22, 1, .36, 1); }
+@keyframes zw-swal-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .zw-swal-in { animation: none; } }
+.zw-swal-title { padding: 0 !important; color: var(--text) !important; font-size: 19px !important; font-weight: 650 !important; letter-spacing: -.02em; text-align: left !important; }
+.zw-swal-body { margin: 10px 0 0 !important; padding: 0 !important; color: var(--muted) !important; font-size: 13.5px !important; line-height: 1.5 !important; text-align: left !important; }
+.zw-swal-body p + p { margin-top: 8px; }
+.zw-swal-step { color: var(--blue); font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.zw-swal-cite { color: var(--text); font-size: 15px; font-weight: 600; }
+.zw-swal-quote { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--text-strong); font-size: 12.5px; }
+.zw-swal-ref { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text); font-size: 12.5px; overflow-wrap: anywhere; }
+.zw-swal-actions { display: grid !important; grid-template-columns: 1fr; gap: 8px; width: 100%; margin: 16px 0 0 !important; }
+.zw-swal-actions .bx-btn { width: 100%; margin: 0 !important; }
+.zw-swal-ghost { background: none; border: 0; color: var(--muted); }
+.zw-swal-ghost:hover { color: var(--text); }
+.zw-swal .swal2-radio { display: grid !important; grid-template-columns: minmax(0, 1fr); justify-content: stretch !important; justify-items: stretch; justify-self: stretch !important; gap: 6px; width: 100%; box-sizing: border-box; margin: 12px 0 0 !important; padding: 0; background: none !important; }
+.zw-swal .swal2-radio label { display: flex !important; width: 100% !important; box-sizing: border-box; gap: 8px; align-items: flex-start; margin: 0 !important; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text); font-size: 12.5px; line-height: 1.4; text-align: left; cursor: pointer; }
+.zw-swal .swal2-radio label:has(input:checked) { border-color: var(--blue); background: var(--blue-wash); }
+.zw-swal .swal2-radio input { flex: none; margin: 2px 0 0 !important; accent-color: var(--blue); }
+.zw-swal .swal2-radio .swal2-label { margin: 0 !important; }
+.zw-swal .swal2-validation-message { margin: 10px 0 0 !important; border-radius: var(--radius-sm); background: var(--warn-wash) !important; color: var(--warn) !important; font-size: 12.5px; }

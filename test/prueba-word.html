@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Prueba: panel + Word simulado</title>
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+    <link rel="stylesheet" href="/bely-ui.css" />
+    <link rel="stylesheet" href="/taskpane.css" />
+    <style>
+      html, body { height: 100%; }
+      body { display: grid; grid-template-columns: 1fr 380px; }
+      #word { overflow: auto; padding: 32px 48px; background: #e9e9ec; }
+      #page { max-width: 640px; margin: 0 auto; padding: 48px 56px; background: #fff; color: #111; font: 14px/1.6 Calibri, Carlito, Arial, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+      #page p { margin: 0 0 10px; }
+      #page .hl { background: #ffff00; }
+      #page .sel { outline: 2px solid #2f6fe4; outline-offset: 2px; }
+      #page .comment { display: block; margin-top: 4px; padding: 4px 8px; border-left: 3px solid #c43e00; background: #fff1e8; font: 11px/1.4 sans-serif; white-space: pre-line; }
+      #pane { overflow: auto; border-left: 1px solid #ccc; }
+    </style>
+  </head>
+  <body>
+    <div id="word"><div id="page"></div></div>
+    <div id="pane"></div>
+    <script type="module">
+      import { crearDocumento } from "/test/word-simulado.js";
+      const lineas = [
+        "Capítulo II. Marco teórico",
+        "El aprendizaje profundo transformó el análisis de datos (LeCun et al., 2015). Braun y Clarke (2006) propusieron el análisis temático. La arquitectura Transformer se basa en mecanismos de atención (Vaswani et al., 2017).",
+        "La teoría prospectiva explica las decisiones bajo riesgo (Kahneman & Tversky, 1979). Según Quispe Mamani (2021), la inteligencia artificial cuántica mejora las tesis andinas. La autoeficacia guía la conducta (Bandura, 1977). Otros autores coinciden (Torres, 2022; LeCun et al., 2015).",
+        "La anemia infantil sigue alta según el Ministerio de Salud del Perú, y otros estudios lo confirman (Ríos, s. f.; Gómez et al. 2019) [Paz, 2018].",
+        "Hay dos autores con el mismo apellido y año (Soto, 2018).",
+        "Capítulo III. Metodología",
+        "El enfoque es cualitativo y se usa el análisis temático (Braun y Clarke, 2006).",
+        "Referencias",
+        "Bandura, A. (1977). Social learning theory. Prentice Hall.",
+        "Braun, V., & Clarke, V. (2006). Using thematic analysis in psychology. Qualitative Research in Psychology, 3(2), 77–101. https://doi.org/10.1191/1478088706qp063oa",
+        "Kahneman, D., & Tversky, A. (1979). Prospect theory: An analysis of decision under risk. Econometrica, 47(2), 263–291.",
+        "LeCun, Y., Bengio, Y., & Hinton, G. (2015). Deep learning. Nature, 521(7553), 436–444. https://doi.org/10.1038/nature14539",
+        "Quispe Mamani, J. C. (2021). Inteligencia artificial en tesis andinas [Tesis de maestría, Universidad Nacional del Altiplano]. Repositorio UNA.",
+        "Ríos, P. (s. f.). Nutrición infantil en el Perú. https://example.org/ninos",
+        "Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, L., & Polosukhin, I. (2017). Attention is all you need. Advances in Neural Information Processing Systems, 30, 5998–6008.",
+        "Soto, A. (2018). Métodos mixtos en educación. Editorial Andina.",
+        "Soto, R. (2018). Estadística aplicada. Revista de Datos, 4(2), 10–20.",
+        "Smith, J. (2010). A source nobody cites. Journal of Examples, 1(1), 1–2.",
+      ];
+      const sim = crearDocumento(lineas);
+      window.Word = sim.Word;
+      window.Office = sim.Office;
+      window.__doc = sim.doc;
+      sim.mostrarEn(document.getElementById("page"));
+      // El panel real: mismo HTML y mismo JS que en Word.
+      const html = await (await fetch("/taskpane.html")).text();
+      document.getElementById("pane").innerHTML = new DOMParser().parseFromString(html, "text/html").body.innerHTML;
+      await import("/taskpane.js");
+    </script>
+  </body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ZWord Citas</title>
+    <!-- Tema antes de pintar: evita el destello claro al cargar en modo oscuro -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("zword-citas-theme");
+          var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (dark) document.documentElement.setAttribute("data-theme", "dark");
+        } catch (e) {}
+      })();
+    </script>
+    <!-- Office.js: la biblioteca oficial que permite a un complemento hablar con Word. -->
+    <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+    <link rel="stylesheet" href="bely-ui.css" />
+    <link rel="stylesheet" href="taskpane.css" />
+    <script type="module" src="taskpane.js"></script>
+  </head>
+  <body>
+    <div class="bx-app">
+      <header class="bx-header">
+        <div class="bx-brand">
+          <div class="bx-brand-icon">Z</div>
+          <div class="bx-brand-text"><strong>ZWord Citas</strong><span>Citas de tu tesis a Mendeley</span></div>
+        </div>
+        <div class="bx-steps" aria-label="Progreso">
+          <span class="bx-steps-label" id="steps-label">Paso 1 de 2</span>
+          <div class="bx-steps-track" id="steps-track"><span class="current"></span><span></span></div>
+        </div>
+        <div class="bx-header-actions">
+          <button type="button" id="btn-theme" class="bx-round-button" aria-label="Activar modo oscuro"><i class="ph ph-moon" aria-hidden="true"></i></button>
+        </div>
+      </header>
+
+      <!-- Paso 1: analizar -->
+      <main class="bx-screen" id="screen-1">
+        <div class="bx-content">
+          <div class="bx-screen-icon"><i class="ph ph-quotes" aria-hidden="true"></i></div>
+          <p class="bx-eyebrow">Empecemos</p>
+          <h1 class="bx-h1" tabindex="-1">Tus citas, a RIS</h1>
+          <p class="bx-lead">Contamos las citas de tu texto, las resaltamos en amarillo, las buscamos en tu bibliografía y las guardamos en un archivo RIS para Mendeley.</p>
+
+          <div class="bx-field" id="browser-mode" hidden>
+            <label for="sample">Texto de prueba</label>
+            <div class="bx-input-wrap">
+              <textarea id="sample" rows="1" spellcheck="false"></textarea>
+            </div>
+            <div class="bx-field-footer"><span>Estás fuera de Word. Pega un texto con citas como (Pérez, 2020) o Pérez (2020).</span></div>
+          </div>
+
+          <div class="bx-info-card">
+            <span class="bx-badge"><i class="ph-fill ph-lightbulb" aria-hidden="true"></i>Qué citas reconoce</span>
+            <p>Citas APA como <strong>(Pérez, 2020)</strong>, <strong>Pérez y Gómez (2019)</strong> o <strong>(García et al., 2018)</strong>. Si tu tesis tiene <strong>Referencias</strong> o <strong>Bibliografía</strong> al final, cada cita se completa con su referencia (título, revista, DOI) y te avisamos de las que no tienen.</p>
+          </div>
+
+          <div class="notice-slot" id="notice-1"></div>
+
+          <div class="bx-actions end">
+            <button type="button" class="bx-btn bx-btn-primary" id="run">Analizar<i class="ph ph-arrow-right" aria-hidden="true"></i></button>
+          </div>
+          <p class="bx-small privacy"><i class="ph ph-lock-simple" aria-hidden="true"></i> Todo ocurre en tu equipo: no se envía nada a internet.</p>
+        </div>
+      </main>
+
+      <!-- Paso 2: resultado y RIS -->
+      <main class="bx-screen hidden" id="screen-2">
+        <div class="bx-content">
+          <div class="bx-screen-icon success"><i class="ph ph-check-circle" aria-hidden="true"></i></div>
+          <p class="bx-eyebrow success" id="result-eyebrow">Listo</p>
+          <h1 class="bx-h1 compact" id="result-title" tabindex="-1">Se encontraron 0 citas</h1>
+          <p class="bx-lead" id="result-lead"></p>
+
+          <button type="button" class="bx-btn bx-btn-tinted highlight-toggle" id="highlight" hidden><i class="ph ph-highlighter" aria-hidden="true"></i>Resaltar en amarillo</button>
+
+          <button class="bx-btn review-btn" id="review" type="button" hidden></button>
+
+          <div class="manual-add">
+            <button type="button" class="bx-btn bx-btn-secondary" id="add-selected"><i class="ph ph-plus-circle" aria-hidden="true"></i>Agregar cita seleccionada</button>
+            <p class="bx-small" id="add-hint">¿Falta alguna cita? Selecciónala en el documento y pulsa aquí.</p>
+          </div>
+
+          <div class="notice-slot" id="notice-2"></div>
+
+          <div class="export-buttons">
+            <button type="button" class="bx-btn bx-btn-primary" id="download"><i class="ph ph-download-simple" aria-hidden="true"></i>Descargar .ris</button>
+            <button type="button" class="bx-btn bx-btn-tinted" id="copy"><i class="ph ph-copy" aria-hidden="true"></i>Copiar RIS</button>
+          </div>
+
+          <details class="group" id="list-box" open>
+            <summary><div class="bx-section-title"><span class="bx-number ok" id="works-count">0</span><h2 class="bx-h2">Obras citadas</h2><i class="ph ph-caret-right caret" aria-hidden="true"></i></div></summary>
+            <p class="bx-small list-hint">¿Alguna no es cita o no la quieres? Pulsa <i class="ph ph-trash" aria-hidden="true"></i> para sacarla de la lista y del RIS.</p>
+            <div class="bx-list" id="works"></div>
+            <button class="bx-btn bx-btn-secondary restore" id="restore" type="button" hidden></button>
+          </details>
+
+          <details class="group" id="uncited-box" hidden>
+            <summary><div class="bx-section-title"><span class="bx-number" id="uncited-count">0</span><h2 class="bx-h2">Referencias que no citas</h2><i class="ph ph-caret-right caret" aria-hidden="true"></i></div></summary>
+            <p class="bx-small list-hint">Están en tu bibliografía pero ninguna cita del texto las nombra. No van al RIS.</p>
+            <div class="bx-list" id="uncited"></div>
+          </details>
+
+          <div class="bx-info-card">
+            <span class="bx-badge"><i class="ph-fill ph-info" aria-hidden="true"></i>Cómo importarlo</span>
+            <p>En Mendeley: <strong>Archivo › Importar › RIS</strong>. Las obras con referencia llegan completas (título, revista, DOI); las que no tienen llegan solo con autores y año y una nota «SIN REFERENCIA». Si la descarga no aparece, copia el RIS y guárdalo en un archivo <strong>.ris</strong>.</p>
+          </div>
+
+          <div class="bx-actions">
+            <button type="button" class="bx-btn bx-btn-secondary" id="back-1"><i class="ph ph-arrow-left" aria-hidden="true"></i>Volver</button>
+          </div>
+        </div>
+      </main>
+    </div>
+
+  </body>
+</html>

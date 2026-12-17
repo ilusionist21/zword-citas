@@ -1,0 +1,18 @@
+{
+  "name": "zword-citas-word",
+  "version": "1.0.0",
+  "description": "Complemento de Word: detecta las citas APA, las enlaza con la bibliografía y exporta RIS. Sin internet.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "iconos": "python scripts/iconos.py",
+    "certificado": "npx --yes office-addin-dev-certs install",
+    "servidor": "node server.mjs",
+    "cargar": "npx --yes office-addin-debugging start manifest.dev.xml desktop --no-debug --dev-server \"node server.mjs\" --dev-server-port 3197",
+    "empaquetar": "powershell -NoProfile -ExecutionPolicy Bypass -File instalador/empaquetar.ps1",
+    "descargar": "npx --yes office-addin-debugging stop manifest.dev.xml",
+    "validar": "npx --yes office-addin-manifest validate manifest.xml"
+  },
+  "license": "MIT"
+}

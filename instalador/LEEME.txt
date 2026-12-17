@@ -1,0 +1,16 @@
+﻿ZWord Citas - complemento de Word para citas APA y RIS
+
+INSTALAR
+1. Descomprime el .zip (clic derecho > Extraer todo).
+2. Doble clic en INSTALAR.bat.
+3. Se abre Word: Inicio > ZWord > Revisar citas.
+
+No deja nada encendido en tu PC: Word abre el panel solo cuando pulsas el botón.
+Necesita Word de escritorio (Microsoft 365 u Office 2016 o posterior) e internet.
+Tus citas y tu tesis no se suben a ningún lado: se analizan dentro de Word.
+
+QUITAR
+Menú Inicio > "Desinstalar ZWord Citas" (o doble clic en DESINSTALAR.bat).
+
+SI WINDOWS DICE "Windows protegió su PC"
+Pulsa "Más información" > "Ejecutar de todas formas". Sale porque el archivo no viene de una tienda.
