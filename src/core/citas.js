@@ -69,26 +69,32 @@ function headingKey(line) {
 
 /** Separa el cuerpo y las líneas de la sección Referencias. */
 export function collect(paragraphs) {
-  let inBib = false;
-  const bib = [];
+  let section = null;
+  const sections = [];
   const body = [];
   for (const raw of paragraphs ?? []) {
     const line = clean(raw);
     const key = headingKey(line);
-    if (BIB_TITLES.has(key)) {
-      inBib = true;
+    // "3.4.3 Fuentes de información" es un apartado de la metodología, no la bibliografía.
+    if (BIB_TITLES.has(key) && !/^\s*\d+\.\d+/.test(line)) {
+      section = [];
+      sections.push(section);
       continue;
     }
-    if (inBib) {
+    if (section) {
       if (END_TITLES.has(key)) {
-        inBib = false;
+        section = null;
         continue;
       }
-      if (line && bib.length < 400) bib.push(line);
+      if (line && section.length < 2000) section.push(line);
     } else {
       body.push(line);
     }
   }
+  // El índice del documento también lista «Bibliografía»: esa «sección» no trae ninguna fecha
+  // de referencia («(2020)»), así que se descarta. Si ninguna la trae, se usa lo que haya.
+  const real = sections.filter((s) => s.some((l) => REF_DATE.test(l)));
+  const bib = (real.length ? real : sections).flat().slice(0, 400);
   return { body: body.join("\n"), bibLines: bib };
 }
 
@@ -172,6 +178,7 @@ function narrativePhrase(prefix) {
     list = list.slice(k);
     i = -2;
   };
+  const prevWord = normalize(words[i] ?? "").trim();
   for (let k = 0; k < list.length; k++) {
     const w = list[k];
     if (/,$/.test(w) && (CONNECTORS.has((list[k + 1] ?? "").toLowerCase()) && list.slice(0, k).every((x) => !/,$/.test(x))) && k === list.findIndex((x) => /,$/.test(x)) && list.slice(0, k + 1).length <= 3 && !list.slice(k + 2).some((x) => /,$/.test(x))) {
@@ -181,6 +188,12 @@ function narrativePhrase(prefix) {
     }
     if (/,$/.test(w) && PLACES.has(normalize(w.replace(/,$/, "")).trim())) {
       cut(k + 1);
+      break;
+    }
+    // "…de muchos adolescentes en el Perú y Zirena (2019) concluyó": el lugar no es coautor.
+    // Solo tras «en el / del / en»: "Cuba y Rojas (2019)" sí son dos autores.
+    if (k === 0 && ["el", "la", "en", "del", "de", "al", "a"].includes(prevWord) && PLACES.has(normalize(w).trim()) && CONNECTORS.has((list[k + 1] ?? "").toLowerCase()) && k + 2 < list.length) {
+      cut(k + 2);
       break;
     }
   }
@@ -206,7 +219,11 @@ function narrativePhrase(prefix) {
 const SURNAME_PARTICLES = [["de", "la"], ["de", "las"], ["de", "los"], ["van", "der"], ["van", "den"], ["von", "der"], ["del"], ["van"], ["von"], ["da"], ["di"], ["du"], ["dos"], ["das"], ["le"], ["ten"], ["ter"], ["della"], ["dello"]];
 const ARTICLES = new Set(["el", "la", "los", "las", "del", "al", "en"]);
 // Lugares frecuentes en tesis peruanas y latinoamericanas: delante de un año suelen ser contexto, no autor.
-const PLACES = new Set(["peru", "lima", "cusco", "cuzco", "arequipa", "puno", "trujillo", "piura", "chiclayo", "iquitos", "huancayo", "tacna", "ayacucho", "cajamarca", "junin", "loreto", "ica", "callao", "bolivia", "chile", "colombia", "ecuador", "argentina", "mexico", "espana", "brasil", "venezuela", "paraguay", "uruguay", "cuba", "guatemala", "honduras", "panama", "costa rica", "latinoamerica", "america latina", "europa", "asia", "africa", "china", "japon", "francia", "alemania", "italia", "inglaterra"]);
+const PLACES = new Set(["peru", "lima", "cusco", "cuzco", "arequipa", "puno", "trujillo", "piura", "chiclayo", "iquitos", "huancayo", "tacna", "ayacucho", "cajamarca", "junin", "loreto", "ica", "callao", "bolivia", "chile", "colombia", "ecuador", "argentina", "mexico", "espana", "brasil", "venezuela", "paraguay", "uruguay", "cuba", "guatemala", "honduras", "panama", "costa rica", "latinoamerica", "america latina", "europa", "asia", "africa", "china", "japon", "francia", "alemania", "italia", "inglaterra",
+  // Regiones y ciudades del Perú (y de Puno) que las tesis nombran como «un estudio en Huánuco (2019)».
+  "huanuco", "juliaca", "moquegua", "apurimac", "abancay", "amazonas", "ancash", "huaraz", "huancavelica", "pasco", "cerro de pasco", "madre de dios", "puerto maldonado", "san martin", "tarapoto", "tumbes", "ucayali", "pucallpa", "lambayeque", "la libertad", "chimbote", "sullana", "ilave", "azangaro", "ayaviri", "yunguyo", "desaguadero", "huancane", "chucuito", "el collao", "carabaya", "putina", "andahuaylas", "jaen", "chachapoyas", "moyobamba",
+  "estados unidos", "eeuu", "ee. uu.", "canada", "reino unido", "portugal", "india", "rusia", "australia", "nicaragua", "el salvador", "republica dominicana", "puerto rico", "oceania", "norteamerica", "sudamerica", "centroamerica",
+  "bogota", "quito", "buenos aires", "la paz", "madrid", "barcelona", "ciudad de mexico", "guadalajara", "medellin", "guayaquil", "cochabamba", "sao paulo", "caracas"]);
 
 /** Cuántas palabras antes de words[i] forman una partícula de apellido ("de la" → 2), o 0. */
 function particleBefore(words, i) {
@@ -439,7 +456,8 @@ function doubtOf(w, hasBib) {
   if (!w.ref && w.surnames.length === 1 && MONTHS.includes(normalize(w.surnames[0]).trim())) return `«${w.surnames[0]}» puede ser un mes o una estación, o un apellido.`;
   if (!w.ref && w.surnames.some((x) => x.split(/\s+/).slice(1).some((y) => /^\p{Ll}/u.test(y) && !PARTICLES.has(y.toLowerCase()))))
     return "Tiene palabras en minúscula: revisa que sea el nombre de un autor o institución.";
-  if (!w.ref && w.surnames.length === 1 && PLACES.has(normalize(w.surnames[0]).trim())) return `«${w.surnames[0]}» puede ser un lugar o un apellido.`;
+  const place = w.surnames.find((x) => PLACES.has(normalize(x).trim()));
+  if (!w.ref && place) return `«${place}» puede ser un lugar o un apellido.`;
   // Narrativa tras un artículo: "La Universidad Nacional (2018) aprobó…".
   const narrative = w.citas.find((c) => !/^[([]/.test(c) && !/^\p{Lu}{2,10}\s*\(/u.test(c));
   if (!w.ref && narrative && w.contextos.some((x) => new RegExp(`(?:^|\\s)(?:el|la|los|las|del|al)\\s+${narrative.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(x)))
@@ -472,11 +490,16 @@ export function countCitations(body, works) {
 
 const MAX_AUTHORS = 30;
 // "(2020)", "(2020a)", "(2020, 3 de mayo)", "(s. f.)", "(n.d.)", "(en prensa)".
-const REF_DATE = /\(\s*([12]\d{3}[a-z]?|s\.\s?f\.?|n\.\s?d\.?|en prensa|in press)(?:\s*,\s*[^()]{0,40})?\s*\)\.?/iu;
+// También «(14 de diciembre de 2023)» y «(Diciembre de 2020)»: la fecha completa delante del año.
+const REF_DATE = /\(\s*(?:([12]\d{3}[a-z]?|s\.\s?f\.?|n\.\s?d\.?|en prensa|in press)(?:\s*,\s*[^()]{0,40})?|(?:\d{1,2}\s+de\s+)?(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|january|february|march|april|may|june|july|august|september|october|november|december)\s+(?:de\s+)?([12]\d{3}))\s*\)\.?/iu;
 // "J.", "J. A.", "Ma.", "J.-P.", "R. del P." y, sin punto, una o dos iniciales sueltas ("Cárdenas, M").
 const INITIALS = /^(?:(?:\p{Lu}\p{Ll}?\.(?:\s?-\s?|\s)?|(?:del?|de la)\s)+|\p{Lu}(?:\s\p{Lu})?|\p{Ll}\.)$/u;
 const DOI = /(?:https?:\/\/(?:dx\.)?doi\.org\/|\bdoi:\s*)(10\.\d{4,9}\/[^\s]+)/i;
 const THESIS = /\[\s*((?:tesis|trabajo|disertaci[oó]n|memoria|doctoral|master'?s?|dissertation|thesis)[^\]]*)\]/iu;
+// "[Universidad Nacional del Altiplano]": tesis citada solo con la universidad.
+const PUBLISHER_WORD = /\b(?:Company|Co\.|Inc\.?|Ltd\.?|S\.\s?A\.?|S\.\s?A\.\s?C\.?|Press|Publishing|Publishers|Editorial|Ediciones|Editores|Verlag|Books|Wiley|Elsevier|Springer|McGraw|Pearson|Freeman)\b/iu;
+const INSTITUTION_IN = /(?:Universidad|Universidade|University|Pontificia|Instituto|Escuela)\b[^.,;()[\]]*/u;
+const THESIS_INST = /\[\s*((?:Universidad|Universidade|Universitat|Università|University|Pontificia|Instituto|Escuela|Facultad)\b[^\]]*)\]/u;
 
 /** "Braun, V., & Clarke, V." → [{ surname: "Braun", given: "V." }, …]; "Ministerio de Salud." → 1 autor (institución). */
 // "María", "P. Anthony", "Juan C.": nombres de pila escritos (del todo o en parte) con letras.
@@ -484,20 +507,24 @@ const FULL_GIVEN = /^(?=.*\p{Ll}{2})(?:\p{Lu}\p{Ll}+|\p{Lu}\.)(?:\s(?:\p{Lu}\p{L
 
 function parseAuthors(text) {
   const s = String(text ?? "")
+    // "Kahn, C. (Ed.)": libro editado; el editor queda como autor, sin la marca.
+    .replace(/\s*\((?:Eds?|Coords?|Comps?|Dirs?)\.?\)\.?/giu, "")
+    // "Arias, J. L. (with Covinos, M.)": coautor que Zotero escribe entre paréntesis.
+    .replace(/\s*\((?:with|con)\s+([^()]+?)\.?\)\.?/giu, ", $1.")
     // "y otros" / "et al." al final de la lista de autores de una referencia.
     .replace(/,?\s*(?:y\s+otros|et\s+al)\.?,?\s*$/iu, "")
     // "Carmona, E.; Abad, M.": punto y coma entre autores.
     .replace(/(\p{Lu}\.)\s*;\s*/gu, "$1, ")
-    .replace(/(\p{Lu}\.)\s+(?:&|y|and)\s+/gu, "$1, ")
+    .replace(/(\p{Lu}\.)\s+(?:&|y|e|and)\s+/gu, "$1, ")
     // "Navarro, Melisa & Rengifo, S.": "&"/"y" antes de otro "Apellido, X".
     // (No en "L., Fernández y Fernández, C. A.": ahí la "y" es parte del apellido.)
-    .replace(/(?<=[\p{L}'’-]{2},\s*\p{Lu}\p{Ll}+)\s+(?:&|y|and)\s+(?=[\p{Lu}][\p{L}'’ -]*,\s*\p{Lu})/gu, ", ")
+    .replace(/(?<=[\p{L}'’-]{2},\s*\p{Lu}\p{Ll}+)\s+(?:&|y|e|and)\s+(?=[\p{Lu}][\p{L}'’ -]*,\s*\p{Lu})/gu, ", ")
     .replace(/,?\s*(?:\.\.\.|…)\s*/g, ", ");
   const tokens = s.split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean);
   const isGiven = (t) => t && (INITIALS.test(t) || FULL_GIVEN.test(t));
   const out = [];
   for (let i = 0; i < tokens.length && out.length < MAX_AUTHORS; i++) {
-    const tok = tokens[i].replace(/^(?:&|y|and)\s+/i, "").trim();
+    const tok = tokens[i].replace(/^(?:&|y|e|and)\s+/i, "").trim();
     const next = tokens[i + 1];
     // Nombre de pila escrito entero ("Navarro, María"): solo si encaja en el patrón Apellido, Nombre.
     const fullOk = next && FULL_GIVEN.test(next) && (i + 2 >= tokens.length || isGiven(tokens[i + 3]));
@@ -507,14 +534,33 @@ function parseAuthors(text) {
     } else if (tok) out.push({ surname: tok.replace(/\.$/, ""), given: "" });
   }
   // Formato "Bilalis D, Kakabouke I, … y Hela D" (apellido + iniciales sin coma ni punto).
-  const vanc = tokens.map((t) => /^(?:(?:&|y|and)\s+)?(\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)*)\s(\p{Lu}{1,3})$/u.exec(t));
-  if (tokens.length >= 2 && vanc.every(Boolean)) return vanc.slice(0, MAX_AUTHORS).map((m) => ({ surname: m[1], given: m[2].split("").join(". ") + "." }));
+  const vanc = tokens.map((t) => /^(?:(?:&|y|e|and)\s+)?(\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)*)\s(\p{Lu}{1,3})\.?$/u.exec(t));
+  // También un solo autor: "Ander E. (2016)", "Diaz N. (2015)" (una o dos iniciales, sin coma).
+  if ((tokens.length >= 2 || (tokens.length === 1 && vanc[0]?.[2].length <= 2 && !INSTITUTION.test(vanc[0][1].split(" ")[0]))) && vanc.every(Boolean)) return vanc.slice(0, MAX_AUTHORS).map((m) => ({ surname: m[1], given: m[2].split("").join(". ") + "." }));
   // Sin iniciales: es una institución, aunque su nombre tenga comas.
   if (!out.some((a) => a.given)) {
     const org = clean(s).replace(/\.$/, "");
     return org ? [{ surname: org, given: "" }] : [];
   }
   return out;
+}
+
+const JOURNAL_START = /^(?:Revista|Rev\b|Journal|Anales|Annals|Archivos|Archives|Bolet[ií]n|Bulletin|Cuadernos|Acta|Proceedings|International|Ciencia|Studies|Estudios)/iu;
+
+/** "(S. d. X, Ed.) México: McGraw Hill. 978-1-45…" → editorial "McGraw Hill", lugar "México". */
+function tidyPublisher(ref) {
+  if (!ref.publisher) return;
+  let pb = ref.publisher
+    .replace(/^\([^()]*,\s*Eds?\.\)\s*/u, "")
+    .replace(/[.,]?\s*(?:ISBN:?\s*)?97[89][\d-]{10,}\.?$/u, "")
+    .replace(/^(?:Obtenido de|Recuperado de|Disponible en|Retrieved from)\s*:?\s*/iu, "")
+    .replace(/\s*:\s*$/, "");
+  const place = /^(\p{Lu}[\p{L} .,]{1,40}?):\s+(\S.*)$/u.exec(pb);
+  if (place && place[1].trim().split(/\s+/).length <= 4 && !/^(?:En|In)$/i.test(place[1].trim())) {
+    ref.place = clean(place[1]);
+    pb = place[2];
+  }
+  ref.publisher = clean(pb).replace(/\.$/, "");
 }
 
 /** Datos de la fuente que siguen al título: revista, libro, capítulo o tesis. */
@@ -529,7 +575,7 @@ function parseSource(source, ref) {
       type: "CHAP",
       editors: chapter[1] ?? "",
       container: chapter[2],
-      edition: /([\d.ªº]+\s*(?:ed|edición|edicion)\.?)/iu.exec(extra)?.[1] ?? ref.edition,
+      edition: /(\d+(?:st|nd|rd|th|\.?ª|º|ra|da|ta|ma|va)?\.?\s*(?:ed|edición|edicion)\.?)/iu.exec(extra)?.[1] ?? ref.edition,
       volume: /\bVol\.\s*(\w+)/i.exec(extra)?.[1] ?? "",
       sp: chapter[4],
       ep: chapter[5] ?? "",
@@ -537,13 +583,88 @@ function parseSource(source, ref) {
     });
     return;
   }
-  const journal = /^(.+?),\s*(\d+)\s*(?:\(([^)]{1,20})\))?\s*(?:,\s*(?:pp?\.\s*)?([\p{L}]?\d+)(?:\s*[–-]\s*([\p{L}]?\d+))?)?/u.exec(src);
-  if (journal && !/^\p{Ll}/u.test(journal[1])) {
-    Object.assign(ref, { type: "JOUR", container: journal[1], volume: journal[2], issue: journal[3] ?? "", sp: journal[4] ?? "", ep: journal[5] ?? "" });
+  const series = /^(?:En|In)\s+(.+?)\s*\(([^()]*\b(?:ed\.|edición|Vol\.)[^()]*)\)\.?\s*(.*)$/iu.exec(src);
+  if (series && INSTITUTION.test(series[1].split(/\s+/)[0])) {
+    Object.assign(ref, {
+      type: "BOOK",
+      publisher: series[1],
+      edition: /(\d+(?:st|nd|rd|th|\.?ª|º|ra|da|ta|ma|va)?\.?\s*(?:ed|edición|edicion)\.?)/iu.exec(series[2])?.[1] ?? ref.edition,
+    });
+    return;
+  }
+  if (series && /\b(?:Issue|Número|Number|No\.)\s*\w+/iu.test(series[2]) && !/\bed\.|edición/iu.test(series[2])) {
+    Object.assign(ref, {
+      type: "JOUR",
+      container: series[1],
+      volume: /\bVol\.\s*(\w+)/i.exec(series[2])?.[1] ?? "",
+      issue: /\b(?:Issue|Número|Number|No\.)\s*(\w+)/iu.exec(series[2])?.[1] ?? "",
+    });
+    return;
+  }
+  if (series) {
+    Object.assign(ref, {
+      type: "CHAP",
+      container: series[1],
+      edition: /(\d+(?:st|nd|rd|th|\.?ª|º|ra|da|ta|ma|va)?\.?\s*(?:ed|edición|edicion)\.?)/iu.exec(series[2])?.[1] ?? ref.edition,
+      volume: /\bVol\.\s*(\w+)/i.exec(series[2])?.[1] ?? "",
+      publisher: series[3].replace(/\.$/, ""),
+    });
+    return;
+  }
+  const PAGES = String.raw`(?:[,:]\s*(?:pp?\.\s*)?([\p{L}]?\d+)(?:\s*[–-]\s*([\p{L}]?\d+))?)?`;
+  // "10(1), 24–36": volumen y páginas sin nombre de revista (el autor lo olvidó).
+  const bare = new RegExp(String.raw`^(\d+)\s*\(([^)]{1,20})\)\s*` + PAGES + "\\s*$", "u").exec(src);
+  if (bare) {
+    Object.assign(ref, { type: "JOUR", container: "", volume: bare[1], issue: bare[2], sp: bare[3] ?? "", ep: bare[4] ?? "" });
+    return;
+  }
+  const onlyIssue = new RegExp(String.raw`^(.+?),\s*\((\d+)\)\s*` + PAGES + "\\s*$", "u").exec(src);
+  if (onlyIssue && /\p{L}/u.test(onlyIssue[1]) && !/^\p{Ll}/u.test(onlyIssue[1])) {
+    Object.assign(ref, { type: "JOUR", container: onlyIssue[1], volume: "", issue: onlyIssue[2], sp: onlyIssue[3] ?? "", ep: onlyIssue[4] ?? "" });
+    return;
+  }
+  // "Ius Praxis , 115-134" / "127–144": solo páginas, sin volumen.
+  const pagesOnly = /^(?:(.+?)\s*,\s*)?(?:pp?\.\s*)?(\d+)\s*[–-]\s*(\d+)$/u.exec(src);
+  if (pagesOnly && !/\d|\(|,\s*(?:Vol|[IVXLC]{1,7}$)/.test(pagesOnly[1] ?? "") && !/^\p{Ll}/u.test(pagesOnly[1] ?? "")) {
+    Object.assign(ref, { type: "JOUR", container: clean(pagesOnly[1] ?? ""), volume: "", issue: "", sp: pagesOnly[2], ep: pagesOnly[3] });
+    return;
+  }
+  // "Journal of Blood Medicine, Volume 11, 465–470": "Volume"/"Vol." delante del volumen.
+  const journal = new RegExp(String.raw`^(.+?),\s*(?:Vol(?:ume|umen|\.)?\s*)?(\d+|[IVXLC]{1,7}(?=\s*[(,]|\s*$))\s*(?:\(([^)]{1,20})\))?\s*` + PAGES, "u").exec(src);
+  if (journal && !/^\p{Ll}/u.test(journal[1]) && /\p{L}/u.test(journal[1])) {
+    let container = journal[1];
+    // "…de larga duración. El caso andaluz (España). ARQ, 32(1)": el título seguía tras su punto.
+    // Solo si el corte está tras una palabra larga o un paréntesis (no "Rev. Med.") y lo que pasa al
+    // título no empieza como nombre de revista.
+    const more = /^(.*(?:\p{L}{4}|\)))\.\s+(?=\p{Lu})(.{2,})$/u.exec(container);
+    if (more && ref.title && !JOURNAL_START.test(more[1]) && more[1].trim().split(/\s+/).length >= 3) {
+      ref.title = `${ref.title}. ${more[1]}`;
+      container = more[2];
+    }
+    Object.assign(ref, { type: "JOUR", container, volume: journal[2], issue: journal[3] ?? "", sp: journal[4] ?? "", ep: journal[5] ?? "" });
+    return;
+  }
+  const thesis = THESIS.exec(src);
+  const thesisInst = thesis ? null : THESIS_INST.exec(src);
+  if ((thesis || thesisInst) && /^\s*\[/.test(src)) {
+    ref.type = "THES";
+    ref.publisher ||= clean(thesis ? thesis[1].split(",").slice(1).join(",") : thesisInst[1]);
+    return;
+  }
+  if (/^\(?\s*Tesis\b/iu.test(src)) {
+    ref.type = "THES";
+    ref.publisher ||= INSTITUTION_IN.exec(src)?.[0] ?? /\bU[A-Z]{2,7}\b/.exec(src)?.[0] ?? "";
     return;
   }
   if (ref.type !== "THES") ref.type = "BOOK";
-  ref.publisher ||= src;
+  // "Editorial X. Pág. 173": el n.º de páginas del libro no es parte de la editorial.
+  if (ref.publisher) return;
+  const kept = [];
+  for (const part of src.replace(/[.,]?\s*(?:(?:p[áa]gs?|pp?)\.\s*\d+(?:\s*[–-]\s*\d+)?|\d+\s*p[áa]?g?s?\.?)$/iu, "").split(/\.\s+/)) {
+    if (/^\d+\s*\p{L}{0,3}\.?\s*(?:ed\.?|edici[oó]n|reimpresi[oó]n)$/iu.test(part.trim())) ref.edition ||= part.trim();
+    else kept.push(part);
+  }
+  ref.publisher = clean(kept.join(". "));
 }
 
 /**
@@ -556,16 +677,19 @@ export function parseReference(line) {
   const m = REF_DATE.exec(t);
   if (!m || m.index === 0 || m.index > 800) return null;
   const authors = parseAuthors(t.slice(0, m.index).replace(/[,\s]+$/, ""));
-  const date = dateIn(m[1]);
+  const date = dateIn(m[1] ?? m[2]);
   if (!authors.length || !date) return null;
   let rest = t.slice(m.index + m[0].length).trim();
   const doi = DOI.exec(rest)?.[1]?.replace(/[.,;]+$/, "") ?? "";
-  const url = doi ? "" : (/https?:\/\/\S+/i.exec(rest)?.[0]?.replace(/[.,;]+$/, "") ?? "");
+  const URL_PIECES = /(?:https?:\/\/|\bdoi:\s*)\S+(?:\s+(?!https?:)[^\s,;()]*[_/#=&+][^\s,;()]*)*/gi;
+  let url = doi ? "" : (/https?:\/\/\S+(?:\s+(?!https?:)[^\s,;()]*[_/#=&+][^\s,;()]*)*/i.exec(rest)?.[0]?.replace(/\s+/g, "").replace(/[.,;]+$/, "") ?? "");
+  // "https://doi.org/ISBN:" o "https://doi.org/" a secas: no es un enlace.
+  if (/ISBN|:$/i.test(url) || /^https?:\/\/(?:dx\.)?doi\.org\/?$/i.test(url)) url = "";
   rest = rest
-    .replace(/(?:https?:\/\/|\bdoi:\s*)\S+/gi, "")
+    .replace(URL_PIECES, "")
     .replace(/\b(?:Recuperado (?:el [^,]*,? )?de|Retrieved (?:[^,]*,? )?from|Disponible en)\s*:?\s*$/i, "")
     .trim();
-  const ref = { authors, year: date.label, title: "", type: "GEN", container: "", editors: "", edition: "", volume: "", issue: "", sp: "", ep: "", publisher: "", doi, url, raw: t, more: /(?:y\s+otros|et\s+al)\.?,?\s*$/iu.test(t.slice(0, m.index).replace(/[,\s]+$/, "")) };
+  const ref = { authors, year: date.label, title: "", type: "GEN", container: "", editors: "", edition: "", volume: "", issue: "", sp: "", ep: "", publisher: "", place: "", doi, url, raw: t, more: /(?:y\s+otros|et\s+al)\.?,?\s*$/iu.test(t.slice(0, m.index).replace(/[,\s]+$/, "")) };
   // Título: hasta el primer punto (o ? / !) seguido de espacio, fuera de corchetes.
   const endAt = (marks, from = 0) => {
     let depth = 0;
@@ -587,21 +711,54 @@ export function parseReference(line) {
   }
   let title = rest.slice(0, cut).trim();
   const thesis = THESIS.exec(title);
+  const thesisInst = thesis ? null : THESIS_INST.exec(title);
   if (thesis) {
     ref.type = "THES";
     const parts = thesis[1].split(",");
     ref.publisher = clean(parts.slice(1).join(","));
     title = title.replace(thesis[0], " ");
+  } else if (thesisInst) {
+    ref.type = "THES";
+    ref.publisher = clean(thesisInst[1]);
+    title = title.replace(thesisInst[0], " ");
+  } else {
+    const paren = /\s*\(\s*(Tesis\b[^)]*)\)/iu.exec(title);
+    if (paren && paren.index > 10) {
+      ref.type = "THES";
+      ref.publisher = INSTITUTION_IN.exec(paren[1])?.[0] ?? "";
+      title = title.slice(0, paren.index).replace(/[\s,;:–-]+$/u, "");
+    }
   }
   // "Manual de APA (7.ª ed.)" → edición aparte.
   const ed = /\s*\(([^()]*?\b(?:ed|edición|edicion)\.?)\)\s*\.?$/iu.exec(clean(title));
   if (ed) {
-    ref.edition = ed[1];
+    const editions = [];
+    for (const part of ed[1].split(";").map(clean).filter(Boolean)) {
+      // "Freeman and Company, Ed." (Mendeley pone la editorial como editor) → editorial; "A. Pérez, Ed." → editor.
+      const who = /^(.+?),?\s*\(?Eds?\.\)?$/u.exec(part);
+      if (who && !/\d|edici[oó]n/iu.test(who[1])) {
+        if (PUBLISHER_WORD.test(who[1]) || !/(?:^|\s)\p{Lu}\./u.test(who[1])) ref.publisher ||= who[1];
+        else ref.editors ||= who[1];
+      } else editions.push(part);
+    }
+    ref.edition = editions.join("; ");
     title = clean(title).slice(0, ed.index);
   }
-  ref.title = clean(title).replace(/\s*\.$/, "");
-  parseSource(rest.slice(cut), ref);
+  ref.title = clean(title).replace(/[\s.,;:]+$/, "");
+  let source = rest.slice(cut);
+  // "… de la world music. ¿Es posible una protección legal? El oído pensante": el «¿…?» es subtítulo.
+  const question = /^\s*(¿[^?]{3,200}\?)/u.exec(source);
+  if (question && ref.title && source.slice(question[0].length).trim()) {
+    ref.title = `${ref.title}. ${question[1]}`;
+    source = source.slice(question[0].length);
+  }
+  parseSource(source, ref);
+  tidyPublisher(ref);
+  // Fecha con mes o día («(2022, agosto 15)», «(14 de diciembre de 2023)») y enlace: página web o noticia, no libro.
+  if (ref.type === "BOOK" && url && /\p{L}{3,}/u.test(m[0].replace(/s\.\s?f|n\.\s?d|en prensa|in press/iu, ""))) ref.type = "ELEC";
+  if (/^\s*(?:Obtenido de|Recuperado de|Disponible en|Retrieved from)\b/iu.test(source) && url && ref.type === "BOOK") ref.type = "ELEC";
   if (LEGAL.test(authors[0].surname)) ref.type = "STAT";
+  else if (ref.type === "GEN" && (ref.edition || ref.publisher)) ref.type = "BOOK";
   else if (ref.type === "GEN" && url) ref.type = "ELEC";
   return ref.title || ref.doi || ref.url ? ref : null;
 }
@@ -766,6 +923,7 @@ function risFromRef(w, r) {
   risLine(out, "SP", r.sp);
   risLine(out, "EP", r.ep);
   risLine(out, "PB", r.publisher);
+  risLine(out, "CY", r.place);
   risLine(out, "DO", r.doi);
   risLine(out, "UR", r.url);
   risLine(out, "ID", w.id);

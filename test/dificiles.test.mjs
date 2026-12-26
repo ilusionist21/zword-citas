@@ -165,3 +165,145 @@ test("tesis reales: enlaces que no deben fallar", () => {
   assert.equal(by("Organisation").ref?.title, "OECD outlook");
   assert.equal(by("Ministerio de Educación").ref?.title, "Marco de buen desempeño");
 });
+
+test("RIS: campos bien separados en referencias reales difíciles", () => {
+  const ref = (l) => parseReference(l);
+  // Tesis citada solo con la universidad entre corchetes.
+  let r = ref("Cutipa, N. (2019). Factores de riesgo de anemia [Universidad Nacional del Altiplano]. https://repositorio.unap.edu.pe/handle/20.500.14082/13106");
+  assert.equal(r.type, "THES");
+  assert.equal(r.title, "Factores de riesgo de anemia");
+  assert.equal(r.publisher, "Universidad Nacional del Altiplano");
+  // URL partida por el salto de línea del PDF.
+  r = ref("Asencio, E. (2020). Propiedades psicométricas [Universidad Católica Santo Toribio de Mogrovejo]. https://tesis.usat.edu.pe/bitstream/20.500.12423/4022/3/TL_A rella_Torres.pdf");
+  assert.equal(r.url, "https://tesis.usat.edu.pe/bitstream/20.500.12423/4022/3/TL_Arella_Torres.pdf");
+  assert.equal(r.publisher, "Universidad Católica Santo Toribio de Mogrovejo");
+  // Editorial puesta como editor por Mendeley, y la edición aparte.
+  r = ref("Nelson, D. & Cox, M. (2021). Lehninger Principles of Biochemistry (W. H. Freeman and Company, Ed.; 7th ed.).");
+  assert.equal(r.type, "BOOK");
+  assert.equal(r.publisher, "W. H. Freeman and Company");
+  assert.equal(r.edition, "7th ed.");
+  r = ref("Pérez, A. (2019). Libro de prueba (A. Gómez, Ed.; 2.ª ed.). Editorial Universitaria.");
+  assert.equal(r.editors, "A. Gómez");
+  assert.equal(r.edition, "2.ª ed.");
+  assert.equal(r.publisher, "Editorial Universitaria");
+  // "e" en vez de "y" antes de un apellido con I-; el n.º de páginas no es la editorial.
+  r = ref("Tapia, M.E., Cañahua, A., e Ignacio, S., (2014). Razas de Quinuas del Perú. Asociación Nacional de Productores Ecológicos del Perú. Pág. 173.");
+  assert.deepEqual(r.authors.map((a) => a.surname), ["Tapia", "Cañahua", "Ignacio"]);
+  assert.equal(r.publisher, "Asociación Nacional de Productores Ecológicos del Perú");
+  // Páginas tras dos puntos.
+  r = ref("Lumsden, R.D.; Millner, P.D. (1986) Suppression of lettuce drop. Plant Dis., 70: 197-201.");
+  assert.deepEqual([r.container, r.volume, r.sp, r.ep], ["Plant Dis.", "70", "197", "201"]);
+  // Volumen y páginas sin nombre de revista: no se inventa la revista.
+  r = ref("Dávila-Torres, G. A. (2020). Impacto de la COVID-19 en odontología. 10(1), 24–36. https://doi.org/10.15446/aoc.v10n3.89052");
+  assert.deepEqual([r.type, r.container, r.volume, r.issue, r.sp, r.ep], ["JOUR", "", "10", "1", "24", "36"]);
+  // Título con un punto dentro: el resto del título no pasa a la revista.
+  r = ref("Flores Ruiz, D. (2018). Aportaciones de los servicios sociales a los cuidados de larga duración. El caso andaluz (España). ARQ, 32(1), 205– 218.");
+  assert.equal(r.title, "Aportaciones de los servicios sociales a los cuidados de larga duración. El caso andaluz (España)");
+  assert.equal(r.container, "ARQ");
+  // …pero las abreviaturas y los nombres de revista se quedan como están.
+  assert.equal(ref("Pérez, J. (2020). Un título. Rev. Med. Hered., 31(2), 10–20.").container, "Rev. Med. Hered.");
+  assert.equal(ref("Gil, J. (2015). Título largo de ejemplo. Anales de la Facultad. Universidad de Lima, 76(2), 1–9.").title, "Título largo de ejemplo");
+});
+
+test("RIS: revistas con punto en el nombre y editoriales sin «Company»", () => {
+  let r = parseReference("Maquera, B. (2024). Inteligencias múltiples y rendimiento académico. Horizontes. Revista de Investigación en Ciencias de la Educación, 8(35), 1989–2002.");
+  assert.equal(r.title, "Inteligencias múltiples y rendimiento académico");
+  assert.equal(r.container, "Horizontes. Revista de Investigación en Ciencias de la Educación");
+  r = parseReference("Zambrano, J. (2023). Análisis del clima escolar. DISCE. Revista Científica Educativa y Social, 2(2), 249–267.");
+  assert.equal(r.container, "DISCE. Revista Científica Educativa y Social");
+  r = parseReference("Sherwood, L. (2022). Fisiología humana (Cengage Learning, Ed.; 10th ed.).");
+  assert.deepEqual([r.publisher, r.editors, r.edition], ["Cengage Learning", "", "10th ed."]);
+  r = parseReference("Ticona, J. (2018). El estrés y el rendimiento laboral. [Tesis de licenciatura, Universidad Nacional del Altiplano].");
+  assert.deepEqual([r.type, r.publisher], ["THES", "Universidad Nacional del Altiplano"]);
+});
+
+test("RIS: segunda ronda de referencias reales", () => {
+  const ref = (l) => parseReference(l);
+  let r = ref("Getawa, S. (2020). Hematological abnormalities. Journal of Blood Medicine, Volume 11, 465–478.");
+  assert.deepEqual([r.container, r.volume, r.sp, r.ep], ["Journal of Blood Medicine", "11", "465", "478"]);
+  r = ref("Pérez, D., & Puentes, A. (2022). Clima escolar. Pensamiento y Acción, (32), 51–71.");
+  assert.deepEqual([r.container, r.volume, r.issue, r.sp, r.ep], ["Pensamiento y Acción", "", "32", "51", "71"]);
+  r = ref("Abugoch, L. E. (2009). Quinoa: Composition and chemistry. In Advances in Food and Nutrition Research (1st ed., Vol. 58, Issue 09). Elsevier Inc.");
+  assert.deepEqual([r.type, r.container, r.volume, r.edition, r.publisher], ["CHAP", "Advances in Food and Nutrition Research", "58", "1st ed.", "Elsevier Inc"]);
+  r = ref("Gómez, L., & Aguilar, E. (2016). Guía de cultivo de la quinua. In Organización de las Naciones Unidas para la Alimentación y la Agricultura (2nd ed.).");
+  assert.deepEqual([r.type, r.publisher, r.edition], ["BOOK", "Organización de las Naciones Unidas para la Alimentación y la Agricultura", "2nd ed."]);
+  r = ref("Ramos, J. (1977). Comportamiento de seis variedades de quinua. Tesis de Ing. Agro. Universidad Nacional del Altiplano. Facultad de Ciencias Agrarias. Puno, Perú. 105 p");
+  assert.deepEqual([r.type, r.publisher], ["THES", "Universidad Nacional del Altiplano"]);
+  r = ref("Meza, E. (2015). Abonamiento orgánico en quinua. Tesis Agronomía. UNSCH. Ayacucho – Perú.");
+  assert.deepEqual([r.type, r.publisher], ["THES", "UNSCH"]);
+  r = ref("Pérez, W. (2018). Adaptación de variedades de quinua en San Pedro de Chonta – 2017, (tesis ingeniero agrónomo) Huánuco, Perú.");
+  assert.deepEqual([r.type, r.title], ["THES", "Adaptación de variedades de quinua en San Pedro de Chonta – 2017"]);
+  r = ref("Churata, J. A. (2019). Informe en la empresa SURAGROAS E.I.R.L. [Universidad Nacional San Agustín de Arequipa]. http://repositorio.unsa.edu.pe/bitstream/handle/UNSA/11278/IAchtoja.pdf? sequence=1&isAllowed=y");
+  assert.deepEqual([r.type, r.publisher, r.url], ["THES", "Universidad Nacional San Agustín de Arequipa", "http://repositorio.unsa.edu.pe/bitstream/handle/UNSA/11278/IAchtoja.pdf?sequence=1&isAllowed=y"]);
+  r = ref("National Plant Food Institute. (2001). Manual de fertilizantes. Editorial Limusa, S.A. de C.V. Grupo Noriega Editores. 17ma Reimpresión. 292 p");
+  assert.deepEqual([r.publisher, r.edition], ["Editorial Limusa, S.A. de C.V. Grupo Noriega Editores", "17ma Reimpresión"]);
+});
+
+test("bibliografía: el índice y la metodología no se confunden con ella", async () => {
+  const { collect } = await import("../src/core/citas.js");
+  const { body, bibLines } = collect([
+    "ÍNDICE", "3.4.3 Fuentes de información", "BIBLIOGRAFÍA", "ANEXOS",
+    "3.4.3 Fuentes de información", "La fuente fue primaria (Hernández et al., 2014).",
+    "BIBLIOGRAFÍA", "Hernández, R. (2014). Metodología de la investigación. McGraw Hill.", "ANEXOS", "Anexo 1",
+  ]);
+  assert.deepEqual(bibLines, ["Hernández, R. (2014). Metodología de la investigación. McGraw Hill."]);
+  assert.match(body, /Hernández et al\., 2014/);
+});
+
+test("lugares: «un estudio en Huánuco (2019)» no es un autor", () => {
+  const works = linkReferences(buildWorks("Un estudio en Huánuco (2019) halló esto. Otro (Huánuco, Perú 2019) también."), []).works;
+  for (const w of works) assert.ok(w.doubt, `${w.citas[0]} debe preguntar o no detectarse`);
+});
+
+test("referencias con la fecha completa delante del año y lugar antes de «y»", () => {
+  let r = parseReference("Clip, R. (14 de Diciembre de 2023). Who owns a sound recording? Obtenido de Go Clip: https://goclip.org/en/music");
+  assert.equal(r.year, "2023");
+  r = parseReference("Stoner, R., & Dutra, J. (Diciembre de 2020). Recording Industry Association of America.");
+  assert.equal(r.year, "2020");
+  assert.deepEqual(r.authors.map((a) => a.surname), ["Stoner", "Dutra"]);
+  const refs = [parseReference("Zirena, M. (2019). Influencia de la educación financiera. Revista X, 1(1), 1-2.")].map((x) => ({ ...x, n: 1 }));
+  const { works } = linkReferences(buildWorks("Lleva al fracaso de muchos adolescentes en el Perú y Zirena (2019) concluyó que sí."), refs);
+  assert.deepEqual(works.map((w) => w.citas[0]), ["Zirena (2019)"]);
+  assert.equal(works[0].ref?.n, 1);
+});
+
+test("autores: «(Ed.)» y «(with X)» de Zotero", () => {
+  assert.deepEqual(parseReference("Kahn, C. (Ed.). (2000). Manual Merck de veterinaria. Océano.").authors, [{ surname: "Kahn", given: "C." }]);
+  assert.deepEqual(parseReference("Arias, J. L. (with Covinos, M.). (2021). Diseño y metodología de la investigación. Enfoques Consulting.").authors.map((a) => a.surname), ["Arias", "Covinos"]);
+});
+
+test("«Cuba y Rojas (2019)» son dos autores aunque Cuba sea un país", () => {
+  const refs = [parseReference("Cuba, L., & Rojas, M. (2019). La contabilidad gubernamental. Universidad Privada de Pucallpa.")].map((x) => ({ ...x, n: 1 }));
+  const { works } = linkReferences(buildWorks("Cuba y Rojas (2019), realizaron la investigación."), refs);
+  assert.equal(works[0].ref?.n, 1);
+});
+
+test("un solo autor con la inicial sin coma: «Ander E. (2016)»", () => {
+  assert.deepEqual(parseReference("Ander E. (2016). Diccionario de Psicología (3ra. edición). Editorial Brujas.").authors, [{ surname: "Ander", given: "E." }]);
+  assert.deepEqual(parseReference("Baena Paz, G. (2014). Metodología de la investigación. Patria.").authors, [{ surname: "Baena Paz", given: "G." }]);
+  assert.equal(parseReference("UNESCO. (2023). Informe mundial. UNESCO.").authors[0].surname, "UNESCO");
+});
+
+test("RIS: tercera ronda (tesis UNAP de Derecho, Economía, Turismo, Veterinaria y Trabajo Social)", () => {
+  const ref = (l) => parseReference(l);
+  let r = ref("Chiong, F. (2018). Gestión colectiva de derechos de autor, especialmente la música,. Santiago de Chile: Universidad de Chile.");
+  assert.deepEqual([r.title, r.publisher, r.place], ["Gestión colectiva de derechos de autor, especialmente la música", "Universidad de Chile", "Santiago de Chile"]);
+  r = ref("Olave, S. (2020). La música de tradición oral. ¿Es posible una protección legal más allá del derecho de autor? El oído pensante, 8, 61–104.");
+  assert.equal(r.title, "La música de tradición oral. ¿Es posible una protección legal más allá del derecho de autor?");
+  assert.equal(r.container, "El oído pensante");
+  r = ref("Gutiérrez, W. (2019). Los contratos atípicos . Ius Praxis , 115-134.");
+  assert.deepEqual([r.type, r.container, r.volume, r.sp, r.ep], ["JOUR", "Ius Praxis", "", "115", "134"]);
+  r = ref("Clip, R. (14 de Diciembre de 2023). Who owns a sound recording? Obtenido de Go Clip: https://goclip.org/en/music/recording");
+  assert.deepEqual([r.type, r.publisher], ["ELEC", "Go Clip"]);
+  r = ref("Kemp, S. (2022, agosto 15). La audiencia de TikTok [Noticias]. HootSuite. https://blog.hootsuite.com/es/informe");
+  assert.equal(r.type, "ELEC");
+  r = ref("Thaler, R. (2000). Del homo economicus al homo sapiens. Journal of Economic Perspectives, XVIII, 735–774.");
+  assert.deepEqual([r.container, r.volume, r.sp, r.ep], ["Journal of Economic Perspectives", "XVIII", "735", "774"]);
+  r = ref("Sotomayor, M. (2018). Propuesta de difusión turística. Caso de estudio: cantón Loja, Ecuador. Revista SIEMBRA, 6(1), 68 - 84.");
+  assert.deepEqual([r.title, r.container], ["Propuesta de difusión turística. Caso de estudio: cantón Loja, Ecuador", "Revista SIEMBRA"]);
+  r = ref("Rivera, A. (2024). Canine distemper virus. In Life (Vol. 14, Issue 8). Multidisciplinary Digital Publishing Institute (MDPI).");
+  assert.deepEqual([r.type, r.container, r.volume, r.issue], ["JOUR", "Life", "14", "8"]);
+  r = ref("Hernandez-Sampieri, H., & Mendoza, C. P. (2018). Metodología de investigación (Primera Edicion ed.). (S. d. Interamericana Editores, Ed.) Mexico: Mc Graw Hill Education. 978-1-4562-6096-5");
+  assert.deepEqual([r.publisher, r.place, r.edition], ["Mc Graw Hill Education", "Mexico", "Primera Edicion ed."]);
+  assert.match(risFromWorks([{ id: "C1", citas: ["(Chiong, 2018)"], ref: ref("Chiong, F. (2018). Gestión colectiva. Santiago de Chile: Universidad de Chile."), refNote: "" }]), /CY {2}- Santiago de Chile/);
+});

@@ -16,8 +16,6 @@
   <IconUrl DefaultValue="https://ilusionist21.github.io/zword-citas/src/assets/icon-32.png" />
   <HighResolutionIconUrl DefaultValue="https://ilusionist21.github.io/zword-citas/src/assets/icon-64.png" />
   <SupportUrl DefaultValue="https://github.com/ilusionist21/zword-citas" />
-  <AppDomains>
-  </AppDomains>
   <Hosts>
     <Host Name="Document" />
   </Hosts>
